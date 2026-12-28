@@ -24,3 +24,7 @@ export async function getProductFormData(businessId: string) {
     units,
   }
 }
+
+export type ProductFormOptions = Awaited<
+  ReturnType<typeof getProductFormData>
+>

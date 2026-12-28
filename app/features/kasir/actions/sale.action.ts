@@ -1,27 +1,20 @@
+
 "use server"
 
-import { getCurrentUser } from "@/app/lib/auth/current-user"
+
 import { prisma } from "@/app/lib/prisma"
 import { PaymentMethod } from "@/app/generated/prisma/client"
 import {
   saleSchema,
   type SaleInput,
 } from "../schemas/sale.schema"
+import { requireStaff } from "@/app/lib/auth/permission"
 
 export async function createSale(input: SaleInput) {
-  const user = await getCurrentUser()
+  const user = await requireStaff()
 
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
-
-  if (!user.id) {
-    throw new Error("User tidak ditemukan")
-  }
-
-  const businessId = user.businessId
+  const businessId = user.businessId!
   const cashierId = user.id
-
   const data = saleSchema.parse(input)
 
   return prisma.$transaction(async (tx) => {
@@ -31,9 +24,7 @@ export async function createSale(input: SaleInput) {
 
     const products = await tx.product.findMany({
       where: {
-        id: {
-          in: productIds,
-        },
+        id: { in: productIds },
         businessId,
         isActive: true,
       },
@@ -49,9 +40,7 @@ export async function createSale(input: SaleInput) {
       }
 
       if (product.stock < item.quantity) {
-        throw new Error(
-          `Stok ${product.name} tidak cukup`
-        )
+        throw new Error(`Stok ${product.name} tidak cukup`)
       }
     }
 
@@ -61,16 +50,13 @@ export async function createSale(input: SaleInput) {
       0
     )
 
-    const total =
-      subtotal - data.discount + data.tax
+    const total = subtotal - data.discount + data.tax
 
     if (data.paidAmount < total) {
       throw new Error("Pembayaran kurang")
     }
 
-    const changeAmount =
-      data.paidAmount - total
-
+    const changeAmount = data.paidAmount - total
     const invoiceNumber = `INV-${Date.now()}`
 
     const sale = await tx.sale.create({
@@ -79,10 +65,7 @@ export async function createSale(input: SaleInput) {
         customerId: data.customerId || null,
         cashierId,
         invoiceNumber,
-
-        paymentMethod:
-          data.paymentMethod as PaymentMethod,
-
+        paymentMethod: data.paymentMethod as PaymentMethod,
         subtotal,
         discount: data.discount,
         tax: data.tax,
@@ -94,31 +77,23 @@ export async function createSale(input: SaleInput) {
         items: {
           create: data.items.map((item) => {
             const product = products.find(
-              (product) =>
-                product.id === item.productId
+              (product) => product.id === item.productId
             )
 
             if (!product) {
-              throw new Error(
-                "Produk tidak ditemukan"
-              )
+              throw new Error("Produk tidak ditemukan")
             }
 
             return {
               productId: item.productId,
               quantity: item.quantity,
               sellingPrice: item.sellingPrice,
-              purchasePrice: Number(
-                product.purchasePrice
-              ),
-              subtotal:
-                item.quantity *
-                item.sellingPrice,
+              purchasePrice: Number(product.purchasePrice),
+              subtotal: item.quantity * item.sellingPrice,
             }
           }),
         },
       },
-
       include: {
         items: true,
       },
@@ -129,6 +104,7 @@ export async function createSale(input: SaleInput) {
         where: {
           id: item.productId,
           businessId,
+          isActive: true,
           stock: {
             gte: item.quantity,
           },
@@ -140,7 +116,7 @@ export async function createSale(input: SaleInput) {
         },
       })
 
-      if (result.count === 0) {
+      if (result.count !== 1) {
         throw new Error(
           "Stok berubah atau produk tidak ditemukan"
         )

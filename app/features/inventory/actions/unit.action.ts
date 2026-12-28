@@ -1,6 +1,8 @@
+
 "use server"
 
-import { getCurrentUser } from "@/app/lib/auth/current-user"
+
+import { requireOwner, requireStaff } from "@/app/lib/auth/permission"
 import { prisma } from "@/app/lib/prisma"
 
 type UnitInput = {
@@ -9,11 +11,7 @@ type UnitInput = {
 }
 
 export async function createUnit(input: UnitInput) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
+  const user = await requireStaff()
 
   const name = input.name.trim()
   const symbol = input.symbol?.trim() || null
@@ -24,7 +22,7 @@ export async function createUnit(input: UnitInput) {
 
   const existing = await prisma.unit.findFirst({
     where: {
-      businessId: user.businessId,
+      businessId: user.businessId!,
       name,
     },
   })
@@ -35,7 +33,7 @@ export async function createUnit(input: UnitInput) {
 
   return prisma.unit.create({
     data: {
-      businessId: user.businessId,
+      businessId: user.businessId!,
       name,
       symbol,
     },
@@ -46,11 +44,7 @@ export async function updateUnit(
   id: string,
   input: UnitInput
 ) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
+  const user = await requireStaff()
 
   const name = input.name.trim()
   const symbol = input.symbol?.trim() || null
@@ -61,11 +55,9 @@ export async function updateUnit(
 
   const existing = await prisma.unit.findFirst({
     where: {
-      businessId: user.businessId,
+      businessId: user.businessId!,
       name,
-      NOT: {
-        id,
-      },
+      NOT: { id },
     },
   })
 
@@ -73,29 +65,37 @@ export async function updateUnit(
     throw new Error("Satuan sudah ada")
   }
 
-  return prisma.unit.updateMany({
+  const result = await prisma.unit.updateMany({
     where: {
       id,
-      businessId: user.businessId,
+      businessId: user.businessId!,
     },
     data: {
       name,
       symbol,
     },
   })
+
+  if (result.count !== 1) {
+    throw new Error("Satuan tidak ditemukan")
+  }
+
+  return result
 }
 
 export async function deleteUnit(id: string) {
-  const user = await getCurrentUser()
+  const user = await requireOwner()
 
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
-
-  return prisma.unit.deleteMany({
+  const result = await prisma.unit.deleteMany({
     where: {
       id,
-      businessId: user.businessId,
+      businessId: user.businessId!,
     },
   })
+
+  if (result.count !== 1) {
+    throw new Error("Satuan tidak ditemukan")
+  }
+
+  return result
 }

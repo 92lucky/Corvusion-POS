@@ -2,6 +2,7 @@ import { z } from "zod"
 
 export const purchaseItemSchema = z.object({
   productId: z.string().min(1),
+  unitId: z.string().min(1),
   quantity: z.number().int().positive(),
   purchasePrice: z.number().nonnegative(),
 })

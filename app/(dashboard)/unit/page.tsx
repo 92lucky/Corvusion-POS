@@ -1,7 +1,8 @@
 import { getCurrentUser } from "@/app/lib/auth/current-user"
 import { getUnits } from "@/app/features/inventory/query/unit.query"
-import UnitForm from "@/app/features/inventory/components/UnitForm"
+
 import UnitList from "@/app/features/inventory/components/UnitList"
+import UnitForm from "@/app/features/inventory/schemas/UnitForm"
 
 export default async function UnitPage({
   searchParams,

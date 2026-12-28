@@ -4,6 +4,17 @@
 import { useMemo, useState } from "react"
 
 import {
+  CalendarDays,
+  RotateCcw,
+  ShoppingCart,
+  ReceiptText,
+  Building2,
+  Banknote,
+  QrCode,
+  Landmark,
+} from "lucide-react"
+
+import {
   Table,
   TableBody,
   TableCell,
@@ -16,8 +27,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-import ExportButton from "@/app/components/ExportButton"
 import { exportToExcel } from "@/app/lib/export/excel"
+import ExportButton from "@/app/components/shared/ExportButton"
 
 type Purchase = {
   id: string
@@ -26,7 +37,6 @@ type Purchase = {
   total: unknown
   paymentMethod: string
   status: string
-
   supplier: {
     name: string
   } | null
@@ -49,7 +59,6 @@ function formatDate(value: Date) {
       month: "short",
       year: "numeric",
     }),
-
     time: date.toLocaleTimeString("id-ID", {
       hour: "2-digit",
       minute: "2-digit",
@@ -61,13 +70,10 @@ function paymentLabel(method: string) {
   switch (method) {
     case "CASH":
       return "Tunai"
-
     case "QRIS":
       return "QRIS"
-
     case "TRANSFER":
       return "Transfer"
-
     default:
       return method
   }
@@ -77,13 +83,10 @@ function statusLabel(status: string) {
   switch (status) {
     case "COMPLETED":
       return "Selesai"
-
     case "PENDING":
       return "Pending"
-
     case "CANCELLED":
       return "Dibatalkan"
-
     default:
       return status
   }
@@ -92,22 +95,23 @@ function statusLabel(status: string) {
 function getStatusClass(status: string) {
   switch (status) {
     case "COMPLETED":
-      return "border-emerald-200 bg-emerald-50 text-emerald-700"
-
-    case "CANCELLED":
-      return "border-red-200 bg-red-50 text-red-700"
-
+      return "bg-emerald-50 text-emerald-700"
     case "PENDING":
-      return "border-amber-200 bg-amber-50 text-amber-700"
-
+      return "bg-amber-50 text-amber-700"
+    case "CANCELLED":
+      return "bg-red-50 text-red-700"
     default:
-      return "border-border bg-muted text-muted-foreground"
+      return "bg-muted text-muted-foreground"
   }
 }
 
-export default function LaporanPembelian({
-  purchases,
-}: Props) {
+function PaymentIcon({ method }: { method: string }) {
+  if (method === "QRIS") return <QrCode className="size-3.5" />
+  if (method === "TRANSFER") return <Landmark className="size-3.5" />
+  return <Banknote className="size-3.5" />
+}
+
+export default function LaporanPembelian({ purchases }: Props) {
   const [startDate, setStartDate] = useState("")
   const [endDate, setEndDate] = useState("")
 
@@ -116,23 +120,13 @@ export default function LaporanPembelian({
       const date = new Date(purchase.purchaseDate)
 
       if (startDate) {
-        const start = new Date(
-          `${startDate}T00:00:00`
-        )
-
-        if (date < start) {
-          return false
-        }
+        const start = new Date(`${startDate}T00:00:00`)
+        if (date < start) return false
       }
 
       if (endDate) {
-        const end = new Date(
-          `${endDate}T23:59:59.999`
-        )
-
-        if (date > end) {
-          return false
-        }
+        const end = new Date(`${endDate}T23:59:59.999`)
+        if (date > end) return false
       }
 
       return true
@@ -140,8 +134,7 @@ export default function LaporanPembelian({
   }, [purchases, startDate, endDate])
 
   const totalPurchase = filteredPurchases.reduce(
-    (sum, purchase) =>
-      sum + Number(purchase.total),
+    (sum, purchase) => sum + Number(purchase.total),
     0
   )
 
@@ -150,469 +143,315 @@ export default function LaporanPembelian({
       "laporan-pembelian.xlsx",
       filteredPurchases.map((purchase) => ({
         Invoice: purchase.invoiceNumber,
-
-        Tanggal: new Date(
-          purchase.purchaseDate
-        ).toLocaleString("id-ID"),
-
-        Supplier:
-          purchase.supplier?.name ?? "-",
-
-        Pembayaran: paymentLabel(
-          purchase.paymentMethod
-        ),
-
-        Status: statusLabel(
-          purchase.status
-        ),
-
+        Tanggal: new Date(purchase.purchaseDate).toLocaleString("id-ID"),
+        Supplier: purchase.supplier?.name ?? "-",
+        Pembayaran: paymentLabel(purchase.paymentMethod),
+        Status: statusLabel(purchase.status),
         Total: Number(purchase.total),
       }))
     )
   }
 
   return (
-    <div className="space-y-5">
-
-      {/* Filter */}
-      <div className="rounded-xl border border-border/60 bg-card p-3 shadow-sm sm:p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-
-          <div className="flex-1">
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Dari
-            </label>
-
-            <Input
-              type="date"
-              value={startDate}
-              onChange={(e) =>
-                setStartDate(e.target.value)
-              }
-              className="h-9 w-full bg-background"
-            />
-          </div>
-
-          <div className="flex-1">
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Sampai
-            </label>
-
-            <Input
-              type="date"
-              value={endDate}
-              onChange={(e) =>
-                setEndDate(e.target.value)
-              }
-              className="h-9 w-full bg-background"
-            />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9"
-            disabled={!startDate && !endDate}
-            onClick={() => {
-              setStartDate("")
-              setEndDate("")
-            }}
-          >
-            Reset
-          </Button>
-
+    <section className="space-y-5">
+      {/* Header */}
+      <div>
+        <div className="flex items-center gap-2">
+          <span className="size-2 rounded-full bg-violet-600" />
+          <span className="text-xs font-semibold uppercase tracking-wider text-violet-600">
+            Laporan transaksi
+          </span>
         </div>
+
+        <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">
+          Pembelian
+        </h2>
+
+        <p className="mt-1 text-sm text-muted-foreground">
+          Riwayat transaksi pembelian dari supplier.
+        </p>
       </div>
 
       {/* Summary */}
-      <div className="grid gap-3 sm:grid-cols-2">
-
-        <div className="rounded-xl border border-border/60 bg-card p-4 shadow-sm">
-          <p className="text-xs font-medium text-muted-foreground">
+      <div className="grid grid-cols-2 divide-x divide-border border-y border-border">
+        <div className="py-4 pr-4">
+          <p className="text-sm text-muted-foreground">
             Total Pembelian
           </p>
 
-          <p className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+          <p className="mt-2 break-words text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             {formatRupiah(totalPurchase)}
           </p>
 
           <p className="mt-1 text-xs text-muted-foreground">
-            Berdasarkan periode yang dipilih
+            Nilai pembelian periode terpilih
           </p>
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-card p-4 shadow-sm">
-          <p className="text-xs font-medium text-muted-foreground">
-            Transaksi
+        <div className="py-4 pl-4">
+          <p className="text-sm text-muted-foreground">
+            Total Transaksi
           </p>
 
-          <p className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
-            {filteredPurchases.length.toLocaleString(
-              "id-ID"
-            )}
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-violet-600">
+            {filteredPurchases.length.toLocaleString("id-ID")}
           </p>
 
           <p className="mt-1 text-xs text-muted-foreground">
             Transaksi pembelian
           </p>
         </div>
-
       </div>
 
-      {/* Desktop */}
-      <div className="hidden overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm md:block">
+      {/* Filter */}
+      <div className="flex flex-col gap-3 rounded-xl border border-border p-4 lg:flex-row lg:items-end">
+        <div className="flex-1 space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground">
+            Dari tanggal
+          </label>
 
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+          <div className="relative">
+            <CalendarDays className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="h-10 pl-10"
+            />
+          </div>
+        </div>
+
+        <div className="flex-1 space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground">
+            Sampai tanggal
+          </label>
+
+          <div className="relative">
+            <CalendarDays className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+
+            <Input
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="h-10 pl-10"
+            />
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 gap-2"
+          disabled={!startDate && !endDate}
+          onClick={() => {
+            setStartDate("")
+            setEndDate("")
+          }}
+        >
+          <RotateCcw className="size-3.5" />
+          Reset
+        </Button>
+
+        <ExportButton onClick={handleExport} />
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden overflow-hidden rounded-xl border border-border md:block">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
-            <h3 className="text-sm font-semibold">
+            <h3 className="text-sm font-semibold text-foreground">
               Daftar Pembelian
             </h3>
 
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Riwayat transaksi pembelian
+              Detail transaksi pembelian
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-
-            <Badge
-              variant="secondary"
-              className="rounded-full px-2.5 font-medium"
-            >
-              {filteredPurchases.length} transaksi
-            </Badge>
-
-            <ExportButton
-              onClick={handleExport}
-            />
-
-          </div>
-
+          <Badge variant="secondary" className="shrink-0 font-medium">
+            {filteredPurchases.length} transaksi
+          </Badge>
         </div>
 
         <div className="overflow-x-auto">
-
           <Table>
-
             <TableHeader>
-
-              <TableRow className="border-border/60 bg-muted/25 hover:bg-muted/25">
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Transaksi
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Tanggal
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Supplier
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Pembayaran
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Status
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-right text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Total
-                </TableHead>
-
+              <TableRow className="bg-muted/30 hover:bg-muted/30">
+                <TableHead>Transaksi</TableHead>
+                <TableHead>Tanggal</TableHead>
+                <TableHead>Supplier</TableHead>
+                <TableHead>Pembayaran</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Total</TableHead>
               </TableRow>
-
             </TableHeader>
 
             <TableBody>
-
               {filteredPurchases.map((purchase) => {
-
-                const date = formatDate(
-                  purchase.purchaseDate
-                )
-
-                const supplier =
-                  purchase.supplier?.name ?? "-"
+                const date = formatDate(purchase.purchaseDate)
+                const supplier = purchase.supplier?.name ?? "-"
 
                 return (
-
-                  <TableRow
-                    key={purchase.id}
-                    className="border-border/50 transition-colors hover:bg-muted/20"
-                  >
-
-                    <TableCell className="px-4 py-3.5">
-                      <div>
-
-                        <p className="font-semibold">
-                          {purchase.invoiceNumber}
-                        </p>
-
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
-                          ID transaksi
-                        </p>
-
-                      </div>
+                  <TableRow key={purchase.id}>
+                    <TableCell>
+                      <span className="font-medium text-foreground">
+                        {purchase.invoiceNumber}
+                      </span>
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-                      <div>
-
-                        <p className="whitespace-nowrap text-sm font-medium">
-                          {date.date}
-                        </p>
-
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
-                          {date.time}
-                        </p>
-
-                      </div>
+                    <TableCell>
+                      <p className="whitespace-nowrap text-sm">
+                        {date.date}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {date.time}
+                      </p>
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-
-                      <div className="flex items-center gap-2.5">
-
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
-                          {supplier !== "-"
-                            ? supplier
-                                .charAt(0)
-                                .toUpperCase()
-                            : "—"}
-                        </div>
-
-                        <span className="max-w-[220px] truncate font-medium">
-                          {supplier}
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600">
+                          {supplier === "-" ? (
+                            <Building2 className="size-3.5" />
+                          ) : (
+                            <span className="text-xs font-semibold">
+                              {supplier.charAt(0).toUpperCase()}
+                            </span>
+                          )}
                         </span>
 
+                        <span className="max-w-48 truncate text-sm">
+                          {supplier}
+                        </span>
                       </div>
-
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-
-                      <Badge
-                        variant="outline"
-                        className="rounded-full border-border/70 bg-background px-2.5 font-medium"
-                      >
-                        {paymentLabel(
-                          purchase.paymentMethod
-                        )}
-                      </Badge>
-
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3.5">
-
-                      <Badge
-                        variant="outline"
-                        className={`rounded-full px-2.5 font-medium ${getStatusClass(
-                          purchase.status
-                        )}`}
-                      >
-                        {statusLabel(
-                          purchase.status
-                        )}
-                      </Badge>
-
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3.5 text-right">
-
-                      <span className="whitespace-nowrap font-semibold tabular-nums">
-                        {formatRupiah(
-                          purchase.total
-                        )}
+                    <TableCell>
+                      <span className="inline-flex items-center gap-1.5 text-sm">
+                        <PaymentIcon method={purchase.paymentMethod} />
+                        {paymentLabel(purchase.paymentMethod)}
                       </span>
-
                     </TableCell>
 
+                    <TableCell>
+                      <Badge
+                        variant="secondary"
+                        className={getStatusClass(purchase.status)}
+                      >
+                        {statusLabel(purchase.status)}
+                      </Badge>
+                    </TableCell>
+
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatRupiah(purchase.total)}
+                    </TableCell>
                   </TableRow>
                 )
               })}
 
               {filteredPurchases.length === 0 && (
-
                 <TableRow>
+                  <TableCell colSpan={6} className="h-32 text-center">
+                    <ReceiptText className="mx-auto size-6 text-muted-foreground" />
 
-                  <TableCell
-                    colSpan={6}
-                    className="h-36 text-center"
-                  >
-
-                    <p className="font-medium">
+                    <p className="mt-2 text-sm font-medium">
                       Tidak ada pembelian
                     </p>
 
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Tidak ditemukan transaksi pada
-                      periode ini.
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Tidak ditemukan transaksi pada periode ini.
                     </p>
-
                   </TableCell>
-
                 </TableRow>
               )}
-
             </TableBody>
-
           </Table>
-
         </div>
 
+        <div className="border-t border-border px-4 py-3">
+          <p className="text-xs text-muted-foreground">
+            Menampilkan {filteredPurchases.length} transaksi pembelian
+          </p>
+        </div>
       </div>
 
       {/* Mobile */}
-      <div className="space-y-2 md:hidden">
-
+      <div className="space-y-3 md:hidden">
         <div className="flex items-center justify-between px-1">
-
           <div>
-
-            <h3 className="text-sm font-semibold">
-              Daftar Pembelian
-            </h3>
-
+            <h3 className="font-semibold">Daftar Pembelian</h3>
             <p className="text-xs text-muted-foreground">
               Riwayat transaksi
             </p>
-
           </div>
 
-          <div className="flex items-center gap-2">
-
-            <Badge
-              variant="secondary"
-              className="rounded-full"
-            >
-              {filteredPurchases.length}
-            </Badge>
-
-            <ExportButton
-              onClick={handleExport}
-            />
-
-          </div>
-
+          <Badge variant="secondary">
+            {filteredPurchases.length} transaksi
+          </Badge>
         </div>
 
-        {filteredPurchases.map((purchase) => {
+        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+          {filteredPurchases.map((purchase) => {
+            const date = formatDate(purchase.purchaseDate)
+            const supplier = purchase.supplier?.name ?? "-"
 
-          const date = formatDate(
-            purchase.purchaseDate
-          )
+            return (
+              <div key={purchase.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">
+                      {purchase.invoiceNumber}
+                    </p>
 
-          const supplier =
-            purchase.supplier?.name ?? "-"
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {date.date} · {date.time}
+                    </p>
+                  </div>
 
-          return (
-
-            <div
-              key={purchase.id}
-              className="rounded-xl border border-border/60 bg-card p-4 shadow-sm"
-            >
-
-              <div className="flex items-start justify-between gap-3">
-
-                <div className="min-w-0">
-
-                  <p className="truncate font-semibold">
-                    {purchase.invoiceNumber}
+                  <p className="shrink-0 text-sm font-semibold tabular-nums">
+                    {formatRupiah(purchase.total)}
                   </p>
-
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {date.date} · {date.time}
-                  </p>
-
                 </div>
 
-                <p className="shrink-0 font-semibold tabular-nums">
-                  {formatRupiah(
-                    purchase.total
-                  )}
-                </p>
-
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/50 pt-3">
-
-                <div>
-
-                  <p className="text-[11px] text-muted-foreground">
-                    Supplier
-                  </p>
-
-                  <p className="mt-0.5 truncate text-sm font-medium">
-                    {supplier}
-                  </p>
-
+                <div className="flex items-center gap-2">
+                  <Building2 className="size-4 text-muted-foreground" />
+                  <span className="truncate text-sm">{supplier}</span>
                 </div>
 
-                <div>
-
-                  <p className="text-[11px] text-muted-foreground">
-                    Pembayaran
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <PaymentIcon method={purchase.paymentMethod} />
+                    {paymentLabel(purchase.paymentMethod)}
+                  </span>
 
                   <Badge
-                    variant="outline"
-                    className="mt-1 rounded-full border-border/70 font-medium"
+                    variant="secondary"
+                    className={getStatusClass(purchase.status)}
                   >
-                    {paymentLabel(
-                      purchase.paymentMethod
-                    )}
+                    {statusLabel(purchase.status)}
                   </Badge>
-
                 </div>
-
-                <div>
-
-                  <p className="text-[11px] text-muted-foreground">
-                    Status
-                  </p>
-
-                  <Badge
-                    variant="outline"
-                    className={`mt-1 rounded-full font-medium ${getStatusClass(
-                      purchase.status
-                    )}`}
-                  >
-                    {statusLabel(
-                      purchase.status
-                    )}
-                  </Badge>
-
-                </div>
-
               </div>
+            )
+          })}
 
+          {filteredPurchases.length === 0 && (
+            <div className="px-4 py-10 text-center">
+              <ReceiptText className="mx-auto size-6 text-muted-foreground" />
+
+              <p className="mt-2 text-sm font-medium">
+                Tidak ada pembelian
+              </p>
+
+              <p className="mt-1 text-xs text-muted-foreground">
+                Tidak ditemukan transaksi pada periode ini.
+              </p>
             </div>
-          )
-        })}
-
-        {filteredPurchases.length === 0 && (
-
-          <div className="rounded-xl border border-border/60 bg-card px-5 py-12 text-center shadow-sm">
-
-            <p className="font-medium">
-              Tidak ada pembelian
-            </p>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Tidak ditemukan transaksi pada
-              periode ini.
-            </p>
-
-          </div>
-        )}
-
+          )}
+        </div>
       </div>
-
-    </div>
+    </section>
   )
 }

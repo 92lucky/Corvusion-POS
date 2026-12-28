@@ -8,6 +8,10 @@ import {
   deleteAccount,
 } from "../actions/profile.action"
 
+import BusinessInfoFields from "./BusinessInfoFields"
+import OwnerInfoFields from "./OwnerInfoFields"
+import DeleteAccountSection from "./DeleteAccountSection"
+
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -16,33 +20,33 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 
 type Props = {
+  role: "OWNER" | "ADMIN"
   businessName: string
   businessType: string
+  businessCategory?: string
   ownerName: string
   phone: string
   address: string
 }
 
 export default function ProfileForm({
+  role,
   businessName,
   businessType,
+  businessCategory,
   ownerName,
   phone,
   address,
 }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+
+  const [selectedType, setSelectedType] = useState(businessType)
+  const [selectedCategory, setSelectedCategory] = useState(
+    businessCategory || (businessType === "APOTEK" ? "APOTEK" : "")
+  )
 
   async function handleSubmit(formData: FormData) {
     setLoading(true)
@@ -51,10 +55,8 @@ export default function ProfileForm({
     try {
       await completeProfile({
         businessName: String(formData.get("businessName")),
-        businessType: String(formData.get("businessType")) as
-          | "APOTEK"
-          | "KLONTONG"
-          | "BANGUNAN",
+        businessType: selectedType as "APOTEK" | "RETAIL",
+        businessCategory: selectedCategory,
         ownerName: String(formData.get("ownerName") || ""),
         phone: String(formData.get("phone") || ""),
         address: String(formData.get("address") || ""),
@@ -114,108 +116,23 @@ export default function ProfileForm({
           </CardHeader>
 
           <CardContent className="space-y-5">
-            <div className="space-y-2">
-              <label
-                htmlFor="businessName"
-                className="text-sm font-medium"
-              >
-                Nama Toko
-              </label>
+            <BusinessInfoFields
+              businessName={businessName}
+              selectedType={selectedType}
+              selectedCategory={selectedCategory}
+              onTypeChange={(value) => {
+                setSelectedType(value)
+                setSelectedCategory(value)
+              }}
+              onCategoryChange={setSelectedCategory}
+            />
 
-              <Input
-                id="businessName"
-                name="businessName"
-                type="text"
-                required
-                defaultValue={businessName}
-                placeholder="Nama toko"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="businessType"
-                className="text-sm font-medium"
-              >
-                Jenis Usaha
-              </label>
-
-              <Select
-                name="businessType"
-                defaultValue={businessType}
-                required
-              >
-                <SelectTrigger id="businessType">
-                  <SelectValue placeholder="Pilih jenis usaha" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="APOTEK">
-                    Apotek
-                  </SelectItem>
-
-                  <SelectItem value="KLONTONG">
-                    Minimarket
-                  </SelectItem>
-
-                  <SelectItem value="BANGUNAN">
-                    Toko Bangunan
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="ownerName"
-                className="text-sm font-medium"
-              >
-                Nama Pemilik
-              </label>
-
-              <Input
-                id="ownerName"
-                name="ownerName"
-                type="text"
-                defaultValue={ownerName}
-                placeholder="Nama pemilik"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="phone"
-                className="text-sm font-medium"
-              >
-                Nomor Telepon
-              </label>
-
-              <Input
-                id="phone"
-                name="phone"
-                type="tel"
-                defaultValue={phone}
-                placeholder="08xxxxxxxxxx"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="address"
-                className="text-sm font-medium"
-              >
-                Alamat
-              </label>
-
-              <Textarea
-                id="address"
-                name="address"
-                rows={4}
-                defaultValue={address}
-                placeholder="Alamat toko"
-                className="resize-none"
-              />
-            </div>
+            <OwnerInfoFields
+              role={role}
+              ownerName={ownerName}
+              phone={phone}
+              address={address}
+            />
 
             {error && (
               <p className="text-sm text-destructive">
@@ -232,26 +149,10 @@ export default function ProfileForm({
         </Card>
       </form>
 
-      <div className="mt-10">
-        <div className="mb-3">
-          <h2 className="text-sm font-semibold">
-            Hapus Akun
-          </h2>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            Menghapus akun akan menghapus seluruh data toko secara permanen.
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="destructive"
-          disabled={loading}
-          onClick={handleDeleteAccount}
-        >
-          Hapus Akun
-        </Button>
-      </div>
+      <DeleteAccountSection
+        loading={loading}
+        onDelete={handleDeleteAccount}
+      />
     </div>
   )
 }

@@ -1,155 +1,141 @@
 
 "use server"
 
-import { getCurrentUser } from "@/app/lib/auth/current-user"
+
 import { prisma } from "@/app/lib/prisma"
 import { PaymentMethod } from "@/app/generated/prisma/client"
 import {
   purchaseSchema,
   type PurchaseInput,
 } from "../schemas/purchase.schema"
+import { requireOwner } from "@/app/lib/auth/permission"
 
-export async function createPurchase(
-  input: PurchaseInput
-) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
-
-  const businessId = user.businessId
+export async function createPurchase(input: PurchaseInput) {
+  const user = await requireOwner()
+  const businessId = user.businessId!
   const data = purchaseSchema.parse(input)
 
-  const subtotal = data.items.reduce(
-    (sum, item) =>
-      sum +
-      item.quantity *
-        item.purchasePrice,
-    0
-  )
+  return prisma.$transaction(async (tx) => {
+    const existingPurchase = await tx.purchase.findFirst({
+      where: {
+        businessId,
+        invoiceNumber: data.invoiceNumber,
+      },
+      select: { id: true },
+    })
 
-  const total =
-    subtotal -
-    data.discount +
-    data.tax
+    if (existingPurchase) {
+      throw new Error(
+        `Nomor invoice ${data.invoiceNumber} sudah digunakan`
+      )
+    }
 
-  return prisma.$transaction(
-    async (tx) => {
-      /*
-       * Cek nomor invoice
-       *
-       * Satu business tidak boleh
-       * memiliki invoice yang sama.
-       */
-      const existingPurchase =
-        await tx.purchase.findFirst({
+    const items = await Promise.all(
+      data.items.map(async (item) => {
+        const product = await tx.product.findFirst({
           where: {
+            id: item.productId,
             businessId,
-            invoiceNumber:
-              data.invoiceNumber,
           },
-
-          select: {
-            id: true,
-          },
-        })
-
-      if (existingPurchase) {
-        throw new Error(
-          `Nomor invoice ${data.invoiceNumber} sudah digunakan`
-        )
-      }
-
-      /*
-       * Buat transaksi pembelian
-       */
-      const purchase =
-        await tx.purchase.create({
-          data: {
-            businessId,
-
-            supplierId:
-              data.supplierId || null,
-
-            invoiceNumber:
-              data.invoiceNumber,
-
-            purchaseDate:
-              data.purchaseDate
-                ? new Date(
-                    data.purchaseDate
-                  )
-                : new Date(),
-
-            paymentMethod:
-              data.paymentMethod as PaymentMethod,
-
-            subtotal,
-            discount:
-              data.discount,
-            tax: data.tax,
-            total,
-
-            notes:
-              data.notes || null,
-
-            items: {
-              create:
-                data.items.map(
-                  (item) => ({
-                    productId:
-                      item.productId,
-
-                    quantity:
-                      item.quantity,
-
-                    purchasePrice:
-                      item.purchasePrice,
-
-                    subtotal:
-                      item.quantity *
-                      item.purchasePrice,
-                  })
-                ),
-            },
-          },
-
           include: {
-            items: true,
-          },
-        })
-
-      /*
-       * Tambahkan stok
-       *
-       * Setiap barang yang masuk
-       * otomatis menambah stock Product.
-       */
-      for (const item of data.items) {
-        const result =
-          await tx.product.updateMany({
-            where: {
-              id: item.productId,
-              businessId,
-            },
-
-            data: {
-              stock: {
-                increment:
-                  item.quantity,
+            unit: true,
+            productUnits: {
+              where: {
+                unitId: item.unitId,
+              },
+              include: {
+                unit: true,
               },
             },
-          })
+          },
+        })
 
-        if (result.count === 0) {
+        if (!product) {
+          throw new Error("Produk tidak ditemukan")
+        }
+
+        if (!product.unit || !product.unitId) {
           throw new Error(
-            "Produk tidak ditemukan"
+            `Satuan dasar produk ${product.name} belum diatur`
           )
         }
-      }
 
-      return purchase
+        let conversionFactor = 1
+        let purchaseUnitName = product.unit.name
+
+        if (item.unitId !== product.unitId) {
+          const alternativeUnit = product.productUnits[0]
+
+          if (!alternativeUnit) {
+            throw new Error(
+              `Satuan pembelian produk ${product.name} tidak valid`
+            )
+          }
+
+          conversionFactor = alternativeUnit.conversionFactor
+          purchaseUnitName = alternativeUnit.unit.name
+        }
+
+        return {
+          ...item,
+          purchaseUnitName,
+          conversionFactor,
+          stockQuantity: item.quantity * conversionFactor,
+          subtotal: item.quantity * item.purchasePrice,
+        }
+      })
+    )
+
+    const subtotal = items.reduce(
+      (sum, item) => sum + item.subtotal,
+      0
+    )
+
+    const total = subtotal - data.discount + data.tax
+
+    const purchase = await tx.purchase.create({
+      data: {
+        businessId,
+        supplierId: data.supplierId || null,
+        invoiceNumber: data.invoiceNumber,
+        purchaseDate: data.purchaseDate
+          ? new Date(data.purchaseDate)
+          : new Date(),
+        paymentMethod: data.paymentMethod as PaymentMethod,
+        subtotal,
+        discount: data.discount,
+        tax: data.tax,
+        total,
+        notes: data.notes || null,
+        items: {
+          create: items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+            purchasePrice: item.purchasePrice,
+            subtotal: item.subtotal,
+            purchaseUnitName: item.purchaseUnitName,
+            conversionFactor: item.conversionFactor,
+          })),
+        },
+      },
+      include: {
+        items: true,
+      },
+    })
+
+    for (const item of items) {
+      await tx.product.update({
+        where: {
+          id: item.productId,
+        },
+        data: {
+          stock: {
+            increment: item.stockQuantity,
+          },
+        },
+      })
     }
-  )
+
+    return purchase
+  })
 }

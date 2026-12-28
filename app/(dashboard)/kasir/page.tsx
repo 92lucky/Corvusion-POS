@@ -1,3 +1,4 @@
+
 import { getCurrentUser } from "@/app/lib/auth/current-user"
 import { getSaleFormData } from "@/app/features/kasir/query/sale.query"
 import SaleForm from "@/app/features/kasir/components/SaleForm"
@@ -24,7 +25,7 @@ export default async function KasirPage() {
         </p>
       </div>
 
-      <section className="max-w-md rounded-xl border border-slate-200 bg-white p-4">
+      <section className="max-w-2xl rounded-xl border border-slate-200 bg-white p-4">
         <SaleForm
           products={products}
           customers={customers}

@@ -20,11 +20,9 @@ type Product = {
   stock: number
   minimumStock: number
   sellingPrice: unknown
-
   category: {
     name: string
   } | null
-
   unit: {
     name: string
     symbol: string | null
@@ -35,17 +33,13 @@ type Props = {
   products: Product[]
 }
 
-export default function LaporanStok({
-  products,
-}: Props) {
-  const [filter, setFilter] =
-    useState<"ALL" | "LOW">("ALL")
+export default function LaporanStok({ products }: Props) {
+  const [filter, setFilter] = useState<"ALL" | "LOW">("ALL")
 
   const lowStockCount = useMemo(
     () =>
       products.filter(
-        (product) =>
-          product.stock <= product.minimumStock
+        (product) => product.stock <= product.minimumStock
       ).length,
     [products]
   )
@@ -53,8 +47,7 @@ export default function LaporanStok({
   const filteredProducts = useMemo(() => {
     if (filter === "LOW") {
       return products.filter(
-        (product) =>
-          product.stock <= product.minimumStock
+        (product) => product.stock <= product.minimumStock
       )
     }
 
@@ -64,96 +57,114 @@ export default function LaporanStok({
   const totalStock = useMemo(
     () =>
       products.reduce(
-        (total, product) =>
-          total + product.stock,
+        (total, product) => total + product.stock,
         0
       ),
     [products]
   )
 
   return (
-    <div className="space-y-2.5">
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-        <div className="rounded-lg border border-border/60 bg-card px-2.5 py-2">
-          <p className="text-[10px] text-muted-foreground">
-            Total Barang
-          </p>
-          <p className="mt-0.5 text-base font-semibold">
-            {products.length}
+    <div className="min-w-0 space-y-5">
+      <div className="grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-4">
+        <div className="pr-3">
+          <p className="text-xs text-slate-500">Total Barang</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
+            {products.length.toLocaleString("id-ID")}
           </p>
         </div>
 
-        <div className="rounded-lg border border-border/60 bg-card px-2.5 py-2">
-          <p className="text-[10px] text-muted-foreground">
-            Total Stok
-          </p>
-          <p className="mt-0.5 text-base font-semibold">
-            {totalStock}
+        <div className="px-3">
+          <p className="text-xs text-slate-500">Total Stok</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
+            {totalStock.toLocaleString("id-ID")}
           </p>
         </div>
 
-        <div className="rounded-lg border border-border/60 bg-card px-2.5 py-2">
-          <p className="text-[10px] text-muted-foreground">
+        <div className="pl-3">
+          <p className="text-xs text-slate-500">Stok Menipis</p>
+          <p
+            className={`mt-1 text-xl font-semibold tabular-nums ${
+              lowStockCount > 0
+                ? "text-amber-600"
+                : "text-slate-900"
+            }`}
+          >
+            {lowStockCount.toLocaleString("id-ID")}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h4 className="text-sm font-semibold text-slate-900">
+            Daftar Persediaan
+          </h4>
+          <p className="mt-1 text-xs text-slate-500">
+            {filteredProducts.length.toLocaleString("id-ID")} produk ditampilkan
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+          <Button
+            type="button"
+            variant={filter === "ALL" ? "default" : "ghost"}
+            size="sm"
+            className={`h-7 px-3 text-xs ${
+              filter === "ALL"
+                ? "bg-white text-slate-900 shadow-sm hover:bg-white"
+                : "text-slate-500 hover:text-slate-900"
+            }`}
+            onClick={() => setFilter("ALL")}
+          >
+            Semua
+          </Button>
+
+          <Button
+            type="button"
+            variant={filter === "LOW" ? "default" : "ghost"}
+            size="sm"
+            className={`h-7 gap-1.5 px-3 text-xs ${
+              filter === "LOW"
+                ? "bg-white text-slate-900 shadow-sm hover:bg-white"
+                : "text-slate-500 hover:text-slate-900"
+            }`}
+            onClick={() => setFilter("LOW")}
+          >
             Stok Menipis
-          </p>
-          <p className="mt-0.5 text-base font-semibold">
-            {lowStockCount}
-          </p>
+            {lowStockCount > 0 && (
+              <Badge
+                variant="secondary"
+                className="h-4 min-w-4 rounded px-1 text-[10px]"
+              >
+                {lowStockCount}
+              </Badge>
+            )}
+          </Button>
         </div>
       </div>
 
-      <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-card p-1">
-        <Button
-          type="button"
-          variant={filter === "ALL" ? "default" : "ghost"}
-          size="sm"
-          className="h-6 px-2 text-[11px]"
-          onClick={() => setFilter("ALL")}
-        >
-          Semua
-        </Button>
-
-        <Button
-          type="button"
-          variant={filter === "LOW" ? "default" : "ghost"}
-          size="sm"
-          className="h-6 px-2 text-[11px]"
-          onClick={() => setFilter("LOW")}
-        >
-          Stok Menipis
-          {lowStockCount > 0 && (
-            <Badge
-              variant="secondary"
-              className="ml-1 h-4 min-w-4 px-1 text-[9px]"
-            >
-              {lowStockCount}
-            </Badge>
-          )}
-        </Button>
-      </div>
-
-      <div className="overflow-hidden rounded-lg border border-border/60 bg-card">
+      <div className="overflow-hidden rounded-xl border border-slate-200">
         <div className="overflow-x-auto">
-          <Table className="w-full table-fixed text-xs">
+          <Table className="min-w-[650px]">
             <TableHeader>
-              <TableRow className="bg-muted/40">
-                <TableHead className="h-8 w-[30%] whitespace-nowrap px-2 text-[10px]">
+              <TableRow className="bg-slate-50 hover:bg-slate-50">
+                <TableHead className="h-10 px-4 text-xs font-medium text-slate-500">
                   Barang
                 </TableHead>
 
-                <TableHead className="h-8 w-[23%] whitespace-nowrap px-2 text-[10px]">
+                <TableHead className="h-10 px-3 text-xs font-medium text-slate-500">
                   Kategori
                 </TableHead>
 
-                <TableHead className="h-8 w-[15%] whitespace-nowrap px-2 text-right text-[10px]">
+                <TableHead className="h-10 px-3 text-right text-xs font-medium text-slate-500">
                   Stok
                 </TableHead>
 
-                <TableHead className="h-8 w-[15%] whitespace-nowrap px-2 text-right text-[10px]">
+                <TableHead className="h-10 px-3 text-right text-xs font-medium text-slate-500">
                   Minimum
                 </TableHead>
 
-                <TableHead className="h-8 w-[17%] whitespace-nowrap px-2 text-right text-[10px]">
+                <TableHead className="h-10 px-4 text-right text-xs font-medium text-slate-500">
                   Harga Jual
                 </TableHead>
               </TableRow>
@@ -164,45 +175,45 @@ export default function LaporanStok({
                 const isLow =
                   product.stock <= product.minimumStock
 
+                const unit =
+                  product.unit?.symbol ??
+                  product.unit?.name ??
+                  ""
+
                 return (
                   <TableRow
                     key={product.id}
-                    className="h-9"
+                    className="hover:bg-slate-50/70"
                   >
-                    <TableCell className="truncate px-2 py-1.5 font-medium">
+                    <TableCell className="max-w-[180px] truncate px-4 py-3 text-xs font-medium text-slate-800">
                       {product.name}
                     </TableCell>
 
-                    <TableCell className="truncate px-2 py-1.5 text-muted-foreground">
+                    <TableCell className="px-3 py-3 text-xs text-slate-500">
                       {product.category?.name ?? "-"}
                     </TableCell>
 
-                    <TableCell className="whitespace-nowrap px-2 py-1.5 text-right">
+                    <TableCell className="whitespace-nowrap px-3 py-3 text-right text-xs">
                       <span
                         className={
                           isLow
-                            ? "font-medium text-destructive"
-                            : "font-medium"
+                            ? "font-semibold text-amber-600"
+                            : "font-medium text-slate-800"
                         }
                       >
-                        {product.stock}
+                        {product.stock.toLocaleString("id-ID")}
                       </span>{" "}
-                      <span className="text-muted-foreground">
-                        {product.unit?.symbol ??
-                          product.unit?.name ??
-                          ""}
+                      <span className="text-slate-400">
+                        {unit}
                       </span>
                     </TableCell>
 
-                    <TableCell className="whitespace-nowrap px-2 py-1.5 text-right text-muted-foreground">
-                      {product.minimumStock}
+                    <TableCell className="whitespace-nowrap px-3 py-3 text-right text-xs text-slate-500">
+                      {product.minimumStock.toLocaleString("id-ID")}
                     </TableCell>
 
-                    <TableCell className="whitespace-nowrap px-2 py-1.5 text-right">
-                      Rp{" "}
-                      {Number(
-                        product.sellingPrice
-                      ).toLocaleString("id-ID")}
+                    <TableCell className="whitespace-nowrap px-4 py-3 text-right text-xs font-medium text-slate-700">
+                      Rp {Number(product.sellingPrice).toLocaleString("id-ID")}
                     </TableCell>
                   </TableRow>
                 )
@@ -212,7 +223,7 @@ export default function LaporanStok({
                 <TableRow>
                   <TableCell
                     colSpan={5}
-                    className="h-14 text-center text-xs text-muted-foreground"
+                    className="h-20 text-center text-xs text-slate-500"
                   >
                     Tidak ada data stok.
                   </TableCell>

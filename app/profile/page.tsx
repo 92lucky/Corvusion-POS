@@ -1,3 +1,4 @@
+
 import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
 
@@ -17,10 +18,12 @@ export default async function ProfilePage() {
       id: session.user.id,
     },
     select: {
+      role: true,
       business: {
         select: {
           name: true,
           type: true,
+          category: true,
         },
       },
       profile: {
@@ -40,9 +43,15 @@ export default async function ProfilePage() {
   return (
     <main className="p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">
-          Profile
-        </h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold">
+            Profile
+          </h1>
+
+          <span className="rounded-md bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+            {user.role}
+          </span>
+        </div>
 
         <p className="text-sm text-gray-500">
           Kelola informasi toko dan profile.
@@ -50,8 +59,10 @@ export default async function ProfilePage() {
       </div>
 
       <ProfileForm
+        role={user.role}
         businessName={user.business?.name ?? ""}
         businessType={user.business?.type ?? ""}
+        businessCategory={user.business?.category ?? ""}
         ownerName={user.profile?.ownerName ?? ""}
         phone={user.profile?.phone ?? ""}
         address={user.profile?.address ?? ""}

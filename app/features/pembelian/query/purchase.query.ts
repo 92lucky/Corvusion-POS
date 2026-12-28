@@ -63,9 +63,15 @@ export async function getPurchaseFormData(
         name: true,
         purchasePrice: true,
         stock: true,
+        unitId: true,
+        unit: true,
+        productUnits: {
+          include: {
+            unit: true,
+          },
+        },
       },
     }),
-
     prisma.category.findMany({
       where: {
         businessId,
@@ -101,6 +107,9 @@ export async function getPurchaseFormData(
         product.purchasePrice
       ),
       stock: product.stock,
+      unitId: product.unitId,
+      unit: product.unit,
+      productUnits: product.productUnits,
     })),
 
     categories,

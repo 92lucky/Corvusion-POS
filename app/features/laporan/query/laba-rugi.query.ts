@@ -1,3 +1,4 @@
+
 import { prisma } from "@/app/lib/prisma"
 
 export async function getProfitLossReport(
@@ -21,23 +22,54 @@ export async function getProfitLossReport(
   let discount = 0
   let tax = 0
 
+  const monthlyData = new Map<
+    string,
+    {
+      month: string
+      netSales: number
+      grossProfit: number
+    }
+  >()
+
   for (const sale of sales) {
-    omzet += Number(sale.subtotal)
-    discount += Number(sale.discount)
+    const subtotal = Number(sale.subtotal)
+    const saleDiscount = Number(sale.discount)
+    const netSale = subtotal - saleDiscount
+
+    let saleHpp = 0
+
+    omzet += subtotal
+    discount += saleDiscount
     tax += Number(sale.tax)
 
     for (const item of sale.items) {
-      hpp +=
-        Number(item.purchasePrice) *
-        item.quantity
+      saleHpp +=
+        Number(item.purchasePrice) * item.quantity
+    }
+
+    hpp += saleHpp
+
+    const date = new Date(sale.saleDate)
+    const monthKey = `${date.getFullYear()}-${String(
+      date.getMonth() + 1
+    ).padStart(2, "0")}`
+
+    const existing = monthlyData.get(monthKey)
+
+    if (existing) {
+      existing.netSales += netSale
+      existing.grossProfit += netSale - saleHpp
+    } else {
+      monthlyData.set(monthKey, {
+        month: monthKey,
+        netSales: netSale,
+        grossProfit: netSale - saleHpp,
+      })
     }
   }
 
-  const netSales =
-    omzet - discount
-
-  const grossProfit =
-    netSales - hpp
+  const netSales = omzet - discount
+  const grossProfit = netSales - hpp
 
   return {
     omzet,
@@ -46,5 +78,6 @@ export async function getProfitLossReport(
     netSales,
     hpp,
     grossProfit,
+    monthlyData: Array.from(monthlyData.values()).reverse(),
   }
 }

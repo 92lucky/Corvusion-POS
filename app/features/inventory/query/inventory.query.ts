@@ -1,3 +1,4 @@
+
 import { prisma } from "@/app/lib/prisma"
 
 export async function getProducts(
@@ -30,11 +31,7 @@ export async function getProducts(
         }
       : {}),
 
-    ...(categoryId
-      ? {
-          categoryId,
-        }
-      : {}),
+    ...(categoryId ? { categoryId } : {}),
   }
 
   const [products, total] = await Promise.all([
@@ -44,6 +41,11 @@ export async function getProducts(
         category: true,
         supplier: true,
         unit: true,
+        productUnits: {
+          include: {
+            unit: true,
+          },
+        },
       },
       orderBy: {
         name: "asc",
@@ -57,8 +59,26 @@ export async function getProducts(
     }),
   ])
 
+  const serializedProducts = products.map((product) => ({
+    ...product,
+    purchasePrice: Number(product.purchasePrice),
+    sellingPrice: Number(product.sellingPrice),
+    volume:
+      product.volume != null
+        ? Number(product.volume)
+        : null,
+    weight:
+      product.weight != null
+        ? Number(product.weight)
+        : null,
+    productUnits: product.productUnits.map((item) => ({
+      ...item,
+      conversionFactor: Number(item.conversionFactor),
+    })),
+  }))
+
   return {
-    products,
+    products: serializedProducts,
     total,
     totalPages: Math.ceil(total / limit),
     page,
@@ -105,9 +125,7 @@ export async function getInventoryStats(
 
     prisma.$queryRaw<{ total: string | null }[]>`
       SELECT COALESCE(
-        SUM(
-          "purchasePrice" * "stock"
-        ),
+        SUM("purchasePrice" * "stock"),
         0
       )::text AS total
       FROM "Product"
@@ -125,3 +143,11 @@ export async function getInventoryStats(
     ),
   }
 }
+
+export type InventoryProducts = Awaited<
+  ReturnType<typeof getProducts>
+>
+
+export type InventoryStats = Awaited<
+  ReturnType<typeof getInventoryStats>
+>

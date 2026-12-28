@@ -1,6 +1,9 @@
+
 import { redirect } from "next/navigation"
-import Sidebar from "../components/Sidebar"
+
 import { getCurrentUser } from "@/app/lib/auth/current-user"
+import Sidebar from "../components/layout/Sidebar"
+
 //import { getBusinessAccessStatus } from "@/app/lib/subscription/subscription-status"
 
 export default async function DashboardLayout({
@@ -28,6 +31,7 @@ export default async function DashboardLayout({
     <div className="min-h-screen bg-slate-50 md:flex">
       <Sidebar
         businessName={user.business?.name ?? "Corvusion"}
+        role={user.role}
       />
 
       <main className="min-w-0 flex-1">

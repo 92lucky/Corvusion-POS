@@ -1,18 +1,28 @@
+
+
+import { requireStaff } from "@/app/lib/auth/permission"
 import { prisma } from "@/app/lib/prisma"
 
-export async function getSalesReport(
-  businessId: string
-) {
-  const sales = await prisma.sale.findMany({
+export async function getSalesReport() {
+  const user = await requireStaff()
+
+  return prisma.sale.findMany({
     where: {
-      businessId,
+      businessId: user.businessId!,
     },
     include: {
       customer: true,
       cashier: true,
       items: {
         include: {
-          product: true,
+          product: {
+            select: {
+              id: true,
+                name: true,
+                barcode: true,
+                purchasePrice: true,
+            },
+          },
         },
       },
     },
@@ -20,6 +30,4 @@ export async function getSalesReport(
       saleDate: "desc",
     },
   })
-
-  return sales
 }

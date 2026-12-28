@@ -1,24 +1,21 @@
+
 "use server"
 
-import { getCurrentUser } from "@/app/lib/auth/current-user"
+
 import { prisma } from "@/app/lib/prisma"
 import {
   customerSchema,
   type CustomerInput,
 } from "../schemas/customer.schema"
+import { requireOwner, requireStaff } from "@/app/lib/auth/permission"
 
 export async function createCustomer(input: CustomerInput) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
-
+  const user = await requireStaff()
   const data = customerSchema.parse(input)
 
   return prisma.customer.create({
     data: {
-      businessId: user.businessId,
+      businessId: user.businessId!,
       name: data.name,
       phone: data.phone || null,
       email: data.email || null,
@@ -31,18 +28,13 @@ export async function updateCustomer(
   id: string,
   input: CustomerInput
 ) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
-
+  const user = await requireStaff()
   const data = customerSchema.parse(input)
 
   const customer = await prisma.customer.findFirst({
     where: {
       id,
-      businessId: user.businessId,
+      businessId: user.businessId!,
     },
   })
 
@@ -64,16 +56,12 @@ export async function updateCustomer(
 }
 
 export async function deleteCustomer(id: string) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
+  const user = await requireOwner()
 
   const customer = await prisma.customer.findFirst({
     where: {
       id,
-      businessId: user.businessId,
+      businessId: user.businessId!,
     },
   })
 

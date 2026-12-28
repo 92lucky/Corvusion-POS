@@ -1,7 +1,8 @@
 enum BusinessType {
   APOTEK
-  KLONTONG
-  BANGUNAN
+  RETAIL
+
+
 }
 
 enum Role {

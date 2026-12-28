@@ -2,13 +2,13 @@
 
 import { useState } from "react"
 import { createSale } from "../actions/sale.action"
-
-type Product = {
-  id: string
-  name: string
-  stock: number
-  sellingPrice: number
-}
+import { Receipt } from "./receipt"
+import LoadingButton from "@/app/components/shared/loading/LoadingButton"
+import SaleProductSearch from "./SaleProductSearch"
+import SaleCart from "./SaleCart"
+import SalePayment from "./SalePayment"
+import SaleSuccessModal from "./SaleSuccessModal"
+import type { CartItem } from "./SaleProductSearch"
 
 type Customer = {
   id: string
@@ -16,12 +16,30 @@ type Customer = {
 }
 
 type Props = {
-  products: Product[]
+  products: import("./SaleProductSearch").Product[]
   customers: Customer[]
+}
+
+export type ReceiptData = {
+  invoiceNumber: string
+  date: string
+  items: {
+    name: string
+    quantity: number
+    price: number
+    subtotal: number
+  }[]
+  subtotal: number
+  discount: number
+  total: number
+  paymentMethod: string
 }
 
 const inputClass =
   "w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none placeholder:text-slate-400 focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+
+const formatRupiah = (value: number) =>
+  `Rp ${value.toLocaleString("id-ID")}`
 
 export default function SaleForm({
   products,
@@ -30,52 +48,52 @@ export default function SaleForm({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
-  const [productId, setProductId] = useState("")
   const [productSearch, setProductSearch] = useState("")
   const [showProducts, setShowProducts] = useState(false)
 
-  const [quantity, setQuantity] = useState(1)
+  const [cartItems, setCartItems] = useState<CartItem[]>([])
+
   const [paymentMethod, setPaymentMethod] = useState("CASH")
   const [paidAmount, setPaidAmount] = useState("")
 
-  const product = products.find(
-    (item) => item.id === productId
+  const [receiptData, setReceiptData] =
+    useState<ReceiptData | null>(null)
+
+  const [receiptWidth, setReceiptWidth] =
+    useState<"58mm" | "80mm">("58mm")
+
+  const subtotal = cartItems.reduce(
+    (sum, item) => sum + item.quantity * item.price,
+    0
   )
 
-  const filteredProducts = products.filter((item) =>
-    item.name
-      .toLowerCase()
-      .includes(productSearch.toLowerCase())
-  )
-
-  const price = product?.sellingPrice ?? 0
-  const total = price * quantity
-  const change = Number(paidAmount || 0) - total
+  const total = subtotal
+  const paid = Number(paidAmount || 0)
 
   async function handleSubmit(formData: FormData) {
     setLoading(true)
     setError("")
 
     try {
-      if (!product) {
-        throw new Error("Pilih barang")
+      if (cartItems.length === 0) {
+        throw new Error("Keranjang masih kosong")
       }
 
-      if (quantity < 1) {
-        throw new Error("Jumlah tidak valid")
+      if (
+        cartItems.some(
+          (item) =>
+            item.quantity < 1 ||
+            item.quantity > item.stock
+        )
+      ) {
+        throw new Error("Jumlah barang tidak valid")
       }
-
-      if (quantity > product.stock) {
-        throw new Error("Stok tidak mencukupi")
-      }
-
-      const paid = Number(paidAmount || 0)
 
       if (paymentMethod === "CASH" && paid < total) {
         throw new Error("Uang pembayaran kurang")
       }
 
-      await createSale({
+      const sale = await createSale({
         customerId:
           String(formData.get("customerId") || "") ||
           undefined,
@@ -92,16 +110,27 @@ export default function SaleForm({
 
         notes: "",
 
-        items: [
-          {
-            productId: product.id,
-            quantity,
-            sellingPrice: price,
-          },
-        ],
+        items: cartItems.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          sellingPrice: item.price,
+        })),
       })
 
-      window.location.reload()
+      setReceiptData({
+        invoiceNumber: sale.invoiceNumber,
+        date: new Date().toLocaleString("id-ID"),
+        items: cartItems.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+          subtotal: item.quantity * item.price,
+        })),
+        subtotal: Number(sale.subtotal),
+        discount: Number(sale.discount),
+        total: Number(sale.total),
+        paymentMethod: sale.paymentMethod,
+      })
     } catch (error) {
       setError(
         error instanceof Error
@@ -113,189 +142,136 @@ export default function SaleForm({
     }
   }
 
+  function finishTransaction() {
+    window.location.reload()
+  }
+
+  function handlePrint() {
+    window.print()
+    finishTransaction()
+  }
+
   return (
-    <form
-      action={handleSubmit}
-      className="space-y-3"
-    >
-      <h2 className="text-sm font-semibold text-slate-900">
-        Transaksi Baru
-      </h2>
+    <>
+      <form action={handleSubmit} className="space-y-5">
+        {/* Customer */}
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">
+            Pelanggan
+          </label>
 
-      <select
-        name="customerId"
-        className={inputClass}
-      >
-        <option value="">
-          Pelanggan umum
-        </option>
+          <select name="customerId" className={inputClass}>
+            <option value="">Pelanggan umum</option>
 
-        {customers.map((customer) => (
-          <option
-            key={customer.id}
-            value={customer.id}
-          >
-            {customer.name}
-          </option>
-        ))}
-      </select>
+            {customers.map((customer) => (
+              <option key={customer.id} value={customer.id}>
+                {customer.name}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      {/* Product search */}
-      <div className="relative">
-        <input
-          type="text"
-          value={productSearch}
-          onChange={(e) => {
-            setProductSearch(e.target.value)
-            setProductId("")
-            setShowProducts(true)
-          }}
-          onFocus={() => setShowProducts(true)}
-          placeholder="Ketik nama barang..."
-          autoComplete="off"
-          className={inputClass}
+        <SaleProductSearch
+          products={products}
+          productSearch={productSearch}
+          setProductSearch={setProductSearch}
+          showProducts={showProducts}
+          setShowProducts={setShowProducts}
+          cartItems={cartItems}
+          setCartItems={setCartItems}
+          setError={setError}
         />
 
-        {showProducts &&
-          productSearch &&
-          filteredProducts.length > 0 && (
-            <div className="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-              {filteredProducts.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setProductId(item.id)
-                    setProductSearch(item.name)
-                    setShowProducts(false)
-                    setQuantity(1)
-                    setError("")
-                  }}
-                  className="block w-full px-3 py-2 text-left hover:bg-slate-50"
-                >
-                  <div className="text-sm font-medium text-slate-900">
-                    {item.name}
-                  </div>
+        <SaleCart
+          cartItems={cartItems}
+          setCartItems={setCartItems}
+          setError={setError}
+        />
 
-                  <div className="text-xs text-slate-500">
-                    Stok {item.stock} · Rp{" "}
-                    {item.sellingPrice.toLocaleString("id-ID")}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-
-        {showProducts &&
-          productSearch &&
-          filteredProducts.length === 0 && (
-            <div className="absolute z-10 mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-500 shadow-lg">
-              Barang tidak ditemukan
-            </div>
-          )}
-      </div>
-
-      {product && (
-        <div className="space-y-1 text-sm">
-          <div className="flex justify-between text-slate-500">
-            <span>Harga</span>
-            <span className="text-slate-900">
-              Rp {price.toLocaleString("id-ID")}
-            </span>
+        {/* Total */}
+        <div className="space-y-2 border-y border-slate-100 py-3">
+          <div className="flex justify-between text-sm text-slate-500">
+            <span>Subtotal</span>
+            <span>{formatRupiah(subtotal)}</span>
           </div>
 
-          <div className="flex justify-between text-slate-500">
-            <span>Stok</span>
-            <span className="text-slate-900">
-              {product.stock}
-            </span>
+          <div className="flex justify-between text-base font-bold text-slate-900">
+            <span>Total</span>
+            <span>{formatRupiah(total)}</span>
           </div>
         </div>
-      )}
 
-      <input
-        name="quantity"
-        type="number"
-        min="1"
-        max={product?.stock}
-        value={quantity}
-        onChange={(e) =>
-          setQuantity(Number(e.target.value))
-        }
-        required
-        placeholder="Jumlah"
-        className={inputClass}
-      />
+        <SalePayment
+          paymentMethod={paymentMethod}
+          setPaymentMethod={setPaymentMethod}
+          paidAmount={paidAmount}
+          setPaidAmount={setPaidAmount}
+          total={total}
+        />
 
-      <div className="flex items-center justify-between border-y border-slate-100 py-3">
-        <span className="text-sm text-slate-500">
-          Total
-        </span>
+        {error && (
+          <p className="text-sm text-red-500">{error}</p>
+        )}
 
-        <span className="text-lg font-semibold text-slate-900">
-          Rp {total.toLocaleString("id-ID")}
-        </span>
-      </div>
+        <LoadingButton
+          type="submit"
+          isLoading={loading}
+          loadingText="Memproses Pembayaran..."
+          disabled={cartItems.length === 0}
+          className="w-full bg-violet-500 text-white hover:bg-violet-600 disabled:opacity-50"
+        >
+          Bayar
+        </LoadingButton>
+      </form>
 
-      <select
-        name="paymentMethod"
-        value={paymentMethod}
-        onChange={(e) =>
-          setPaymentMethod(e.target.value)
-        }
-        required
-        className={inputClass}
-      >
-        <option value="CASH">Tunai</option>
-        <option value="QRIS">QRIS</option>
-        <option value="TRANSFER">Transfer</option>
-      </select>
-
-      {paymentMethod === "CASH" && (
+      {receiptData && (
         <>
-          <input
-            name="paidAmount"
-            type="number"
-            min={total}
-            value={paidAmount}
-            onChange={(e) =>
-              setPaidAmount(e.target.value)
-            }
-            placeholder="Uang diterima"
-            className={inputClass}
+          <SaleSuccessModal
+            receiptData={receiptData}
+            receiptWidth={receiptWidth}
+            setReceiptWidth={setReceiptWidth}
+            onPrint={handlePrint}
+            onFinish={finishTransaction}
           />
 
-          {paidAmount && (
-            <div className="flex justify-between py-2 text-sm">
-              <span className="text-slate-500">
-                Kembalian
-              </span>
+          <Receipt
+            invoiceNumber={receiptData.invoiceNumber}
+            date={receiptData.date}
+            items={receiptData.items}
+            subtotal={receiptData.subtotal}
+            discount={receiptData.discount}
+            total={receiptData.total}
+            paymentMethod={receiptData.paymentMethod}
+            width={receiptWidth}
+          />
 
-              <span className="font-medium text-slate-900">
-                Rp{" "}
-                {Math.max(
-                  change,
-                  0
-                ).toLocaleString("id-ID")}
-              </span>
-            </div>
-          )}
+          <style jsx global>{`
+            @media print {
+              @page {
+                size: ${receiptWidth} auto;
+                margin: 0;
+              }
+
+              body * {
+                visibility: hidden !important;
+              }
+
+              #receipt,
+              #receipt * {
+                visibility: visible !important;
+              }
+
+              #receipt {
+                display: block !important;
+                position: absolute !important;
+                top: 0;
+                left: 0;
+                margin: 0 !important;
+              }
+            }
+          `}</style>
         </>
       )}
-
-      {error && (
-        <p className="text-sm text-red-500">
-          {error}
-        </p>
-      )}
-
-      <button
-        type="submit"
-        disabled={loading || !product}
-        className="w-full rounded-lg bg-violet-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-600 disabled:opacity-50"
-      >
-        {loading ? "Memproses..." : "Bayar"}
-      </button>
-    </form>
+    </>
   )
 }

@@ -8,22 +8,39 @@ model Business {
   city     String?
   province String?
   logo     String?
+  category String?
 
-  isActive       Boolean    @default(true)
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
-  categories     Category[]
-  customers      Customer[]
-  products       Product[]
-  purchases      Purchase[]
-  sales          Sale[]
-  suppliers      Supplier[]
-  units          Unit[]
-  users          User[]
-  trialStartedAt DateTime?
-  trialEndsAt    DateTime?
+  invitations            BusinessInvitation[]
+  isActive                Boolean                 @default(true)
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+  categories              Category[]
+  customers               Customer[]
+  products                Product[]
+  purchases               Purchase[]
+  sales                   Sale[]
+  suppliers               Supplier[]
+  units                   Unit[]
+  users                   User[]
+  trialStartedAt          DateTime?
+  trialEndsAt             DateTime?
+  subscription            Subscription?
+  subscriptionPayments    SubscriptionPayment[]
+}
 
-  subscription Subscription?
+model BusinessInvitation {
+  id          String    @id @default(cuid())
+  businessId  String
+  email       String
+  token       String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  invitedById String
 
-  subscriptionPayments SubscriptionPayment[]
+  business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invitedBy User     @relation("SentBusinessInvitations", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([email])
 }

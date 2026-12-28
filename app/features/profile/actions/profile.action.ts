@@ -1,4 +1,3 @@
-
 "use server"
 
 import { getServerSession } from "next-auth"
@@ -18,18 +17,7 @@ const defaultUnits = {
     "tube",
     "sachet",
   ],
-
-  BANGUNAN: [
-    "kg",
-    "gram",
-    "liter",
-    "meter",
-    "pcs",
-    "sak",
-    "batang",
-  ],
-
-  KLONTONG: [
+  RETAIL: [
     "pcs",
     "bungkus",
     "botol",
@@ -66,29 +54,30 @@ export async function completeProfile(formData: unknown) {
         data: {
           name: data.businessName,
           type: data.businessType,
+          category: data.businessCategory,
         },
       })
     } else {
       const trialStartedAt = new Date()
-
       const trialEndsAt = new Date(trialStartedAt)
+
       trialEndsAt.setDate(trialEndsAt.getDate() + 14)
+
       const business = await tx.business.create({
         data: {
           name: data.businessName,
           type: data.businessType,
+          category: data.businessCategory,
           trialStartedAt,
-             trialEndsAt,
+          trialEndsAt,
         },
       })
 
       await tx.unit.createMany({
-        data: defaultUnits[data.businessType].map(
-          (name) => ({
-            businessId: business.id,
-            name,
-          })
-        ),
+        data: defaultUnits[data.businessType].map((name) => ({
+          businessId: business.id,
+          name,
+        })),
       })
 
       await tx.user.update({

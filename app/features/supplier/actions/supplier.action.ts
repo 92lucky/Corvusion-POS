@@ -1,24 +1,21 @@
+
 "use server"
 
-import { getCurrentUser } from "@/app/lib/auth/current-user"
+
 import { prisma } from "@/app/lib/prisma"
 import {
   supplierSchema,
   type SupplierInput,
 } from "../schemas/supplier.schema"
+import { requireOwner, requireStaff } from "@/app/lib/auth/permission"
 
 export async function createSupplier(input: SupplierInput) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
-
+  const user = await requireStaff()
   const data = supplierSchema.parse(input)
 
   return prisma.supplier.create({
     data: {
-      businessId: user.businessId,
+      businessId: user.businessId!,
       name: data.name,
       phone: data.phone || null,
       email: data.email || null,
@@ -31,18 +28,13 @@ export async function updateSupplier(
   id: string,
   input: SupplierInput
 ) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
-
+  const user = await requireStaff()
   const data = supplierSchema.parse(input)
 
   const supplier = await prisma.supplier.findFirst({
     where: {
       id,
-      businessId: user.businessId,
+      businessId: user.businessId!,
     },
   })
 
@@ -64,16 +56,12 @@ export async function updateSupplier(
 }
 
 export async function deleteSupplier(id: string) {
-  const user = await getCurrentUser()
-
-  if (!user?.businessId) {
-    throw new Error("Business tidak ditemukan")
-  }
+  const user = await requireOwner()
 
   const supplier = await prisma.supplier.findFirst({
     where: {
       id,
-      businessId: user.businessId,
+      businessId: user.businessId!,
     },
   })
 

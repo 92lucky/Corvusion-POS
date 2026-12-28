@@ -1,6 +1,18 @@
+
 "use client"
 
 import { useMemo, useState } from "react"
+
+import {
+  CalendarDays,
+  RotateCcw,
+  ShoppingBag,
+  ReceiptText,
+  UserRound,
+  Banknote,
+  QrCode,
+  Landmark,
+} from "lucide-react"
 
 import {
   Table,
@@ -15,8 +27,8 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 
-import ExportButton from "@/app/components/ExportButton"
 import { exportToExcel } from "@/app/lib/export/excel"
+import ExportButton from "@/app/components/shared/ExportButton"
 
 type Sale = {
   id: string
@@ -25,11 +37,9 @@ type Sale = {
   total: unknown
   paymentMethod: string
   status: string
-
   customer: {
     name: string
   } | null
-
   cashier: {
     name: string | null
   } | null
@@ -41,6 +51,22 @@ type Props = {
 
 function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString("id-ID")}`
+}
+
+function formatDate(value: Date) {
+  const date = new Date(value)
+
+  return {
+    date: date.toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }),
+    time: date.toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  }
 }
 
 function paymentLabel(method: string) {
@@ -72,39 +98,23 @@ function statusLabel(status: string) {
 function getStatusClass(status: string) {
   switch (status) {
     case "COMPLETED":
-      return "border-emerald-200 bg-emerald-50 text-emerald-700"
-
-    case "CANCELLED":
-      return "border-red-200 bg-red-50 text-red-700"
-
+      return "bg-emerald-50 text-emerald-700"
     case "PENDING":
-      return "border-amber-200 bg-amber-50 text-amber-700"
-
+      return "bg-amber-50 text-amber-700"
+    case "CANCELLED":
+      return "bg-red-50 text-red-700"
     default:
-      return "border-border bg-muted text-muted-foreground"
+      return "bg-muted text-muted-foreground"
   }
 }
 
-function formatDate(value: Date) {
-  const date = new Date(value)
-
-  return {
-    date: date.toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    }),
-
-    time: date.toLocaleTimeString("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
-  }
+function PaymentIcon({ method }: { method: string }) {
+  if (method === "QRIS") return <QrCode className="size-3.5" />
+  if (method === "TRANSFER") return <Landmark className="size-3.5" />
+  return <Banknote className="size-3.5" />
 }
 
-export default function LaporanPenjualan({
-  sales,
-}: Props) {
+export default function LaporanPenjualan({ sales }: Props) {
   const [startDate, setStartDate] = useState("")
   const [endDate, setEndDate] = useState("")
 
@@ -114,13 +124,11 @@ export default function LaporanPenjualan({
 
       if (startDate) {
         const start = new Date(`${startDate}T00:00:00`)
-
         if (date < start) return false
       }
 
       if (endDate) {
         const end = new Date(`${endDate}T23:59:59.999`)
-
         if (date > end) return false
       }
 
@@ -138,14 +146,10 @@ export default function LaporanPenjualan({
       "laporan-penjualan.xlsx",
       filteredSales.map((sale) => ({
         Invoice: sale.invoiceNumber,
-        Tanggal: new Date(
-          sale.saleDate
-        ).toLocaleString("id-ID"),
+        Tanggal: new Date(sale.saleDate).toLocaleString("id-ID"),
         Pelanggan: sale.customer?.name ?? "Umum",
         Kasir: sale.cashier?.name ?? "-",
-        Pembayaran: paymentLabel(
-          sale.paymentMethod
-        ),
+        Pembayaran: paymentLabel(sale.paymentMethod),
         Status: statusLabel(sale.status),
         Total: Number(sale.total),
       }))
@@ -153,425 +157,287 @@ export default function LaporanPenjualan({
   }
 
   return (
-    <div className="space-y-5">
-
-      {/* Filter */}
-      <div className="rounded-xl border border-border/60 bg-card p-3 shadow-sm sm:p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-
-          <div className="flex-1">
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Dari
-            </label>
-
-            <Input
-              type="date"
-              value={startDate}
-              onChange={(e) =>
-                setStartDate(e.target.value)
-              }
-              className="h-9 w-full bg-background"
-            />
-          </div>
-
-          <div className="flex-1">
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Sampai
-            </label>
-
-            <Input
-              type="date"
-              value={endDate}
-              onChange={(e) =>
-                setEndDate(e.target.value)
-              }
-              className="h-9 w-full bg-background"
-            />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9"
-            disabled={!startDate && !endDate}
-            onClick={() => {
-              setStartDate("")
-              setEndDate("")
-            }}
-          >
-            Reset
-          </Button>
-
+    <section className="space-y-5">
+      {/* Header */}
+      <div>
+        <div className="flex items-center gap-2">
+          <span className="size-2 rounded-full bg-violet-600" />
+          <span className="text-xs font-semibold uppercase tracking-wider text-violet-600">
+            Laporan transaksi
+          </span>
         </div>
+
+        <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">
+          Penjualan
+        </h2>
+
+        <p className="mt-1 text-sm text-muted-foreground">
+          Riwayat transaksi penjualan dan pembayaran.
+        </p>
       </div>
 
       {/* Summary */}
-      <div className="grid gap-3 sm:grid-cols-2">
-
-        <div className="rounded-xl border border-border/60 bg-card p-4 shadow-sm">
-          <p className="text-xs font-medium text-muted-foreground">
+      <div className="grid grid-cols-2 divide-x divide-border border-y border-border">
+        <div className="py-4 pr-4">
+          <p className="text-sm text-muted-foreground">
             Total Penjualan
           </p>
-
-          <p className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+          <p className="mt-2 break-words text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             {formatRupiah(totalSales)}
           </p>
-
           <p className="mt-1 text-xs text-muted-foreground">
-            Berdasarkan periode yang dipilih
+            Nilai penjualan periode terpilih
           </p>
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-card p-4 shadow-sm">
-          <p className="text-xs font-medium text-muted-foreground">
-            Transaksi
+        <div className="py-4 pl-4">
+          <p className="text-sm text-muted-foreground">
+            Total Transaksi
           </p>
-
-          <p className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-violet-600">
             {filteredSales.length.toLocaleString("id-ID")}
           </p>
-
           <p className="mt-1 text-xs text-muted-foreground">
             Transaksi penjualan
           </p>
         </div>
-
       </div>
 
-      {/* Desktop */}
-      <div className="hidden overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm md:block">
+      {/* Filter */}
+      <div className="flex flex-col gap-3 rounded-xl border border-border p-4 lg:flex-row lg:items-end">
+        <div className="flex-1 space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground">
+            Dari tanggal
+          </label>
+          <div className="relative">
+            <CalendarDays className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="h-10 pl-10"
+            />
+          </div>
+        </div>
 
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+        <div className="flex-1 space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground">
+            Sampai tanggal
+          </label>
+          <div className="relative">
+            <CalendarDays className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="h-10 pl-10"
+            />
+          </div>
+        </div>
 
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 gap-2"
+          disabled={!startDate && !endDate}
+          onClick={() => {
+            setStartDate("")
+            setEndDate("")
+          }}
+        >
+          <RotateCcw className="size-3.5" />
+          Reset
+        </Button>
+
+        <ExportButton onClick={handleExport} />
+      </div>
+
+      {/* Table */}
+      <div className="overflow-hidden rounded-xl border border-border">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
               Daftar Penjualan
             </h3>
-
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Riwayat transaksi penjualan
+              Detail transaksi penjualan
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-
-            <Badge
-              variant="secondary"
-              className="rounded-full px-2.5 font-medium"
-            >
-              {filteredSales.length} transaksi
-            </Badge>
-
-            <ExportButton
-              onClick={handleExport}
-            />
-
-          </div>
-
+          <Badge variant="secondary" className="shrink-0 font-medium">
+            {filteredSales.length} transaksi
+          </Badge>
         </div>
 
-        <div className="overflow-x-auto">
-
+        <div className="hidden overflow-x-auto md:block">
           <Table>
             <TableHeader>
-              <TableRow className="border-border/60 bg-muted/25 hover:bg-muted/25">
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Transaksi
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Tanggal
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Pelanggan
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Kasir
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Pembayaran
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Status
-                </TableHead>
-
-                <TableHead className="h-10 px-4 text-right text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Total
-                </TableHead>
-
+              <TableRow className="bg-muted/30 hover:bg-muted/30">
+                <TableHead>Transaksi</TableHead>
+                <TableHead>Tanggal</TableHead>
+                <TableHead>Pelanggan</TableHead>
+                <TableHead>Kasir</TableHead>
+                <TableHead>Pembayaran</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Total</TableHead>
               </TableRow>
             </TableHeader>
 
             <TableBody>
-
               {filteredSales.map((sale) => {
-                const date = formatDate(
-                  sale.saleDate
-                )
-
-                const customer =
-                  sale.customer?.name ?? "Umum"
+                const date = formatDate(sale.saleDate)
+                const customer = sale.customer?.name ?? "Umum"
+                const cashier = sale.cashier?.name ?? "-"
 
                 return (
-                  <TableRow
-                    key={sale.id}
-                    className="border-border/50 transition-colors hover:bg-muted/20"
-                  >
-
-                    <TableCell className="px-4 py-3.5">
-                      <div>
-                        <p className="font-semibold text-foreground">
-                          {sale.invoiceNumber}
-                        </p>
-
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
-                          ID transaksi
-                        </p>
-                      </div>
+                  <TableRow key={sale.id}>
+                    <TableCell>
+                      <span className="font-medium text-foreground">
+                        {sale.invoiceNumber}
+                      </span>
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-                      <div>
-                        <p className="whitespace-nowrap text-sm font-medium text-foreground">
-                          {date.date}
-                        </p>
-
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
-                          {date.time}
-                        </p>
-                      </div>
+                    <TableCell>
+                      <p className="whitespace-nowrap text-sm">
+                        {date.date}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {date.time}
+                      </p>
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-                      <div className="flex items-center gap-2.5">
-
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
-                          {customer
-                            .charAt(0)
-                            .toUpperCase()}
-                        </div>
-
-                        <span className="max-w-[180px] truncate font-medium text-foreground">
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600">
+                          {customer === "Umum" ? (
+                            <UserRound className="size-3.5" />
+                          ) : (
+                            <span className="text-xs font-semibold">
+                              {customer.charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                        </span>
+                        <span className="max-w-40 truncate text-sm">
                           {customer}
                         </span>
-
                       </div>
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-                      <span className="max-w-[140px] truncate text-sm text-muted-foreground">
-                        {sale.cashier?.name ?? "-"}
+                    <TableCell className="text-sm text-muted-foreground">
+                      {cashier}
+                    </TableCell>
+
+                    <TableCell>
+                      <span className="inline-flex items-center gap-1.5 text-sm">
+                        <PaymentIcon method={sale.paymentMethod} />
+                        {paymentLabel(sale.paymentMethod)}
                       </span>
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
+                    <TableCell>
                       <Badge
-                        variant="outline"
-                        className="rounded-full border-border/70 bg-background px-2.5 font-medium"
+                        variant="secondary"
+                        className={getStatusClass(sale.status)}
                       >
-                        {paymentLabel(
-                          sale.paymentMethod
-                        )}
+                        {statusLabel(sale.status)}
                       </Badge>
                     </TableCell>
 
-                    <TableCell className="px-4 py-3.5">
-                      <Badge
-                        variant="outline"
-                        className={`rounded-full px-2.5 font-medium ${getStatusClass(
-                          sale.status
-                        )}`}
-                      >
-                        {statusLabel(
-                          sale.status
-                        )}
-                      </Badge>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatRupiah(Number(sale.total))}
                     </TableCell>
-
-                    <TableCell className="px-4 py-3.5 text-right">
-                      <span className="whitespace-nowrap font-semibold tabular-nums text-foreground">
-                        {formatRupiah(
-                          Number(sale.total)
-                        )}
-                      </span>
-                    </TableCell>
-
                   </TableRow>
                 )
               })}
 
               {filteredSales.length === 0 && (
                 <TableRow>
-                  <TableCell
-                    colSpan={7}
-                    className="h-36 text-center"
-                  >
-                    <p className="font-medium">
+                  <TableCell colSpan={7} className="h-32 text-center">
+                    <ReceiptText className="mx-auto size-6 text-muted-foreground" />
+                    <p className="mt-2 text-sm font-medium">
                       Tidak ada penjualan
                     </p>
-
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Tidak ditemukan transaksi
-                      pada periode ini.
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Tidak ditemukan transaksi pada periode ini.
                     </p>
                   </TableCell>
                 </TableRow>
               )}
-
             </TableBody>
           </Table>
-
-        </div>
-      </div>
-
-      {/* Mobile */}
-      <div className="space-y-2 md:hidden">
-
-        <div className="flex items-center justify-between px-1">
-
-          <div>
-            <h3 className="text-sm font-semibold">
-              Daftar Penjualan
-            </h3>
-
-            <p className="text-xs text-muted-foreground">
-              Riwayat transaksi
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-
-            <Badge
-              variant="secondary"
-              className="rounded-full"
-            >
-              {filteredSales.length}
-            </Badge>
-
-            <ExportButton
-              onClick={handleExport}
-            />
-
-          </div>
-
         </div>
 
-        {filteredSales.map((sale) => {
-          const date = formatDate(
-            sale.saleDate
-          )
+        {/* Mobile */}
+        <div className="divide-y divide-border md:hidden">
+          {filteredSales.map((sale) => {
+            const date = formatDate(sale.saleDate)
+            const customer = sale.customer?.name ?? "Umum"
+            const cashier = sale.cashier?.name ?? "-"
 
-          const customer =
-            sale.customer?.name ?? "Umum"
+            return (
+              <div key={sale.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">
+                      {sale.invoiceNumber}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {date.date} · {date.time}
+                    </p>
+                  </div>
 
-          return (
-            <div
-              key={sale.id}
-              className="rounded-xl border border-border/60 bg-card p-4 shadow-sm"
-            >
-
-              <div className="flex items-start justify-between gap-3">
-
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">
-                    {sale.invoiceNumber}
-                  </p>
-
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {date.date} · {date.time}
+                  <p className="shrink-0 text-sm font-semibold tabular-nums">
+                    {formatRupiah(Number(sale.total))}
                   </p>
                 </div>
 
-                <p className="shrink-0 font-semibold tabular-nums">
-                  {formatRupiah(
-                    Number(sale.total)
-                  )}
-                </p>
-
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/50 pt-3">
-
-                <div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Pelanggan
-                  </p>
-
-                  <p className="mt-0.5 truncate text-sm font-medium">
-                    {customer}
-                  </p>
+                <div className="flex items-center gap-2">
+                  <UserRound className="size-4 text-muted-foreground" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm">{customer}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      Kasir: {cashier}
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Kasir
-                  </p>
-
-                  <p className="mt-0.5 truncate text-sm font-medium">
-                    {sale.cashier?.name ?? "-"}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Pembayaran
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <PaymentIcon method={sale.paymentMethod} />
+                    {paymentLabel(sale.paymentMethod)}
+                  </span>
 
                   <Badge
-                    variant="outline"
-                    className="mt-1 rounded-full border-border/70 font-medium"
+                    variant="secondary"
+                    className={getStatusClass(sale.status)}
                   >
-                    {paymentLabel(
-                      sale.paymentMethod
-                    )}
+                    {statusLabel(sale.status)}
                   </Badge>
                 </div>
-
-                <div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Status
-                  </p>
-
-                  <Badge
-                    variant="outline"
-                    className={`mt-1 rounded-full font-medium ${getStatusClass(
-                      sale.status
-                    )}`}
-                  >
-                    {statusLabel(
-                      sale.status
-                    )}
-                  </Badge>
-                </div>
-
               </div>
+            )
+          })}
+
+          {filteredSales.length === 0 && (
+            <div className="px-4 py-10 text-center">
+              <ReceiptText className="mx-auto size-6 text-muted-foreground" />
+              <p className="mt-2 text-sm font-medium">
+                Tidak ada penjualan
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Tidak ditemukan transaksi pada periode ini.
+              </p>
             </div>
-          )
-        })}
+          )}
+        </div>
 
-        {filteredSales.length === 0 && (
-          <div className="rounded-xl border border-border/60 bg-card px-5 py-12 text-center shadow-sm">
-
-            <p className="font-medium">
-              Tidak ada penjualan
-            </p>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Tidak ditemukan transaksi pada
-              periode ini.
-            </p>
-
-          </div>
-        )}
-
+        <div className="border-t border-border px-4 py-3">
+          <p className="text-xs text-muted-foreground">
+            Menampilkan {filteredSales.length} transaksi penjualan
+          </p>
+        </div>
       </div>
-
-    </div>
+    </section>
   )
 }

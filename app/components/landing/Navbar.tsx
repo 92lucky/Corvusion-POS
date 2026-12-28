@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 
 export default function Navbar() {
@@ -13,10 +14,10 @@ export default function Navbar() {
 
         <div className="flex items-center gap-7 text-sm">
           <Link
-            href="#features"
+            href="/panduan"
             className="text-slate-500 transition hover:text-slate-900"
           >
-            Fitur
+            Panduan
           </Link>
 
           <Link
